@@ -356,7 +356,7 @@ LOCAL_LLM_MODEL=google/flan-t5-base streamlit run main.py</code></pre>
       <tr><td>Dec 2026</td><td>Install the pinned versions</td><td>Python 3.11, macOS on Apple silicon</td><td class="yes">Worked after pinning pyarrow 14</td></tr>
       <tr><td></td><td>Tests</td><td>10 tests: reading, chunking, retrieval, missing token, escaping</td><td class="yes">10 passed</td></tr>
       <tr><td></td><td>Retrieval</td><td>all-MiniLM-L6-v2 embeddings, FAISS, 3 closest passages</td><td class="yes">Right passage in the 3 every time</td></tr>
-      <tr><td></td><td>Full app, small model</td><td>flan-t5-base on the CPU, 6 questions</td><td>5 right, 1 wrong</td></tr>
+      <tr><td></td><td>App code, small model</td><td>main.py with flan-t5-base on the CPU, 6 questions</td><td>5 right, 1 wrong</td></tr>
       <tr><td></td><td>Full app, Mistral-7B</td><td>Needs a Hugging Face token and the hosted model</td><td class="no">Not run in this check</td></tr>
     </tbody>
   </table>

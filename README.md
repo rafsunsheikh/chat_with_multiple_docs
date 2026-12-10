@@ -1,153 +1,109 @@
-# Building a Conversational Web Application for PDF Documents using Mistral-7B-v0.1
+# Chat with your PDFs (Mistral-7B-v0.1)
 
-This project is a web application that allows users to interact with and query text extracted from multiple PDF documents using a conversational AI interface. Built with Streamlit and various NLP tools, this application provides an intuitive way to search through PDF content and receive relevant answers.
+A small Streamlit web app. You upload one or more PDF files, ask a question in plain words, and a language model writes the answer from the parts of your PDFs that match the question best. In the original setup the model is Mistral-7B-v0.1, called through the Hugging Face Hub.
 
-## Features
+Project page: https://rafsunsheikh.github.io/chat_with_multiple_docs/
 
-- **PDF Upload**: Upload multiple PDF files.
-- **Text Extraction**: Extract text from the uploaded PDFs.
-- **Text Chunking**: Break text into manageable chunks.
-- **Vector Store**: Store and retrieve text chunks using FAISS.
-- **Conversational AI**: Interact with a conversational AI model to query the extracted text.
-- **Streamlit Interface**: User-friendly web interface for interaction.
+I built this in October 2023 and wrote it up on Medium: [Building a Conversational Web Application for PDF Documents using Mistral-7B-v0.1](https://medium.com/gopenai/building-a-conversational-web-application-for-pdf-documents-using-mistral-7b-v0-1-f132ce75bdcf).
 
-## Technology Stack
+## How it works
 
-- **Streamlit**: For creating interactive web applications.
-- **LangChain**: For managing language model interactions and vector stores.
-- **HuggingFace Transformers**: For language model embeddings and inference.
-- **FAISS**: For efficient similarity search.
-- **PyPDF2**: For PDF text extraction.
+1. **Reading.** PyPDF2 pulls the text out of every page of every PDF.
+2. **Chunking.** The text is cut into pieces of at most 1000 characters. Each piece shares 200 characters with the one before it, so a sentence on a border is not lost.
+3. **Embedding.** Each piece becomes a list of 384 numbers made by `sentence-transformers/all-MiniLM-L6-v2`, running on the CPU.
+4. **Index.** The numbers go into a FAISS index kept in memory. Nothing is written to disk.
+5. **Answering.** For each question the app finds the 3 closest pieces and gives them, with the chat so far, to the language model. LangChain's `ConversationalRetrievalChain` does this and keeps the chat history.
 
-## Installation
+## Run it
 
-To set up and run this project, follow these steps:
-
-### 1. Clone the Repository
+Tested with Python 3.11 on macOS (Apple silicon) using the pinned versions in `requirements.txt`.
 
 ```bash
 git clone https://github.com/rafsunsheikh/chat_with_multiple_docs.git
-cd pdf-chatbot-web-app
-```
-
-### 2. Set Up a Virtual Environment
-
-Create and activate a virtual environment:
-
-```bash
-python -m venv venv
-source venv/bin/activate  # On Windows use `venv\Scripts\activate`
-```
-
-### 3. Install Dependencies
-
-Install the required Python packages:
-
-```bash
+cd chat_with_multiple_docs
+python3.11 -m venv .venv
+source .venv/bin/activate        # on Windows: .venv\Scripts\activate
 pip install -r requirements.txt
 ```
 
-### 4. Set Up Environment Variables
+### With Mistral-7B (the original setup)
 
-Create a `.streamlit/secrets.toml` file with your HuggingFace API key:
+Make a Hugging Face access token, then create `.streamlit/secrets.toml` with one line:
 
 ```toml
-[HUGGINGFACEHUB_API_KEY]
-api_key = "your_huggingface_api_key"
+HUGGINGFACEHUB_API_KEY = "your_hugging_face_token"
 ```
 
-Replace `"your_huggingface_api_key"` with your actual HuggingFace API key.
-
-## Usage
-
-### 1. Run the Application
-
-Start the Streamlit application:
+You can set the environment variable `HUGGINGFACEHUB_API_TOKEN` instead. Then start the app:
 
 ```bash
-streamlit run app.py
+streamlit run main.py
 ```
 
-### 2. Interact with the Application
+`.streamlit/secrets.toml` is listed in `.gitignore`, so the token is not committed. Without a token the app shows a clear message instead of crashing.
 
-- **Upload PDFs**: Use the file uploader in the sidebar to upload your PDF documents.
-- **Ask Questions**: Enter your queries in the text input field and click on the "Submit" button to get answers based on the uploaded PDFs.
-- **Processing**: Click on the "Process" button to process the uploaded PDFs and prepare the application for querying.
+### Without a token (a small local model)
 
-## Code Overview
+Set `LOCAL_LLM_MODEL` to a small Hugging Face text-to-text model. It downloads once (about 1 GB for `google/flan-t5-base`) and then runs on your computer:
 
-- **`main.py`**: Main application file containing the Streamlit interface and core functionality.
-- **`htmlTemplates.py`**: Contains HTML templates used for styling the chat interface.
-- **`requirements.txt`**: Lists the Python packages required for the project.
-
-## Example Code
-
-Here’s a brief overview of the key functions in `main.py`:
-
-### PDF Processing
-
-```python
-def get_pdf_text(pdf_docs):
-    text = ""
-    for pdf in pdf_docs:
-        pdf_reader = PdfReader(pdf)
-        for page in pdf_reader.pages:
-            text += page.extract_text()
-    return text
+```bash
+LOCAL_LLM_MODEL=google/flan-t5-base streamlit run main.py
 ```
 
-### Text Chunking
+This model is much weaker than Mistral-7B. It is there so you can try the app with no account.
 
-```python
-def get_text_chunks(text):
-    text_splitter = RecursiveCharacterTextSplitter(
-        chunk_size=1000,
-        chunk_overlap=200,
-        length_function=len
-    )
-    chunks = text_splitter.split_text(text)
-    return chunks
+### Using the app
+
+1. Upload your PDFs in the sidebar.
+2. Click **Process** and wait for "Documents processed successfully!".
+3. Type a question in the box and press Enter.
+
+## Tests
+
+```bash
+pip install -r requirements-dev.txt
+pytest -q tests
 ```
 
-### Vector Store Creation
+The 10 tests use the two sample PDFs in `examples/` (rebuild them with `python examples/make_sample_pdfs.py`). They check reading, page separation, chunk size and overlap, the embedding size, that retrieval puts the right passage in the top 3, that the app refuses with a clear message when there is no token, and that chat text is escaped.
 
-```python
-def get_vectorstore(text_chunks):
-    model_id = "sentence-transformers/all-MiniLM-L6-v2"
-    model_kwargs = {'device': 'cpu'}
-    encode_kwargs = {'normalize_embeddings': False}
-    embeddings = HuggingFaceEmbeddings(
-        model_name=model_id,
-        model_kwargs=model_kwargs,
-        encode_kwargs=encode_kwargs
-    )
-    vectorstore = FAISS.from_texts(texts=text_chunks, embedding=embeddings)
-    return vectorstore
-```
+## What was checked, and what was not
 
-### Conversational AI
+On 10 December 2026:
 
-```python
-def get_conversation_chain(vectorstore):
-    memory = ConversationBufferMemory(memory_key='chat_history', return_messages=True)
-    llm = HuggingFaceHub(repo_id="mistralai/Mistral-7B-v0.1", model_kwargs={"temperature":0.5, "max_length":512})
-    conversation_chain = ConversationalRetrievalChain.from_llm(
-        llm=llm,
-        chain_type="stuff",
-        retriever=vectorstore.as_retriever(search_kwargs={"k": 3}),
-        memory=memory
-    )
-    return conversation_chain
-```
+- Installing the pinned versions worked after adding `pyarrow==14.0.2` (newer pyarrow needs NumPy 2).
+- The tests passed: `10 passed`.
+- The functions in `main.py` answered 6 questions about the sample PDFs with `google/flan-t5-base`: 5 right and 1 wrong (it said "200" when the piece size is 1000 characters).
+- The Streamlit app ran in a browser with the same small model: upload, Process, and two questions answered correctly.
+- Mistral-7B through the Hugging Face Hub was **not** run, because no token was used. Whether the older `HuggingFaceHub` endpoint in LangChain 0.0.353 still serves this model was not checked.
 
-## Contributing
+## Limits
 
-Contributions are welcome! If you have suggestions, improvements, or bug fixes, please create a pull request or open an issue.
+- Scanned PDFs that hold only pictures give no text, so they cannot be searched.
+- The index lives in memory. Clicking **Process** again builds a new one.
+- With the Mistral-7B setup, your question and the 3 matching passages are sent to the Hugging Face Hub. With a local model nothing leaves your computer after the models are downloaded.
 
-## License
+## Files
 
-This project is licensed under the MIT License. See the [LICENSE](LICENSE) file for details.
+- `main.py`: the Streamlit app.
+- `htmlTemplates.py`: the chat bubble styles.
+- `requirements.txt`, `requirements-dev.txt`: pinned packages, and the extra test packages.
+- `examples/`: two sample PDFs and the script that makes them.
+- `tests/`: the tests.
+- `docs/`: the project page.
+
+## Credits
+
+- [Mistral-7B-v0.1](https://huggingface.co/mistralai/Mistral-7B-v0.1) by Mistral AI, Apache 2.0.
+- [all-MiniLM-L6-v2](https://huggingface.co/sentence-transformers/all-MiniLM-L6-v2) by the sentence-transformers team, Apache 2.0.
+- [flan-t5-base](https://huggingface.co/google/flan-t5-base) by Google, Apache 2.0.
+- [Streamlit](https://streamlit.io) (Apache 2.0), [LangChain](https://github.com/langchain-ai/langchain) (MIT), [FAISS](https://github.com/facebookresearch/faiss) (MIT), [PyPDF2](https://github.com/py-pdf/pypdf) (BSD 3-Clause).
+- The project page uses the Sentient typeface by the Indian Type Foundry, under the ITF Free Font License.
+
+## Licence
+
+MIT. See [LICENSE](LICENSE).
 
 ## Contact
 
-For questions or feedback, please contact [rafsunsheikh116@gmail.com](mailto:rafsunsheikh116@gmail.com).
+For questions or feedback, contact [rafsunsheikh116@gmail.com](mailto:rafsunsheikh116@gmail.com).

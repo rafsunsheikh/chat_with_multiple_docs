@@ -13,18 +13,36 @@ from langchain.llms import HuggingFaceHub
 from langchain.llms import HuggingFacePipeline
 from langchain.text_splitter import RecursiveCharacterTextSplitter
 from langchain.chains import RetrievalQA
-import os 
+import html
+import os
 import requests
 
-huggingface_api_key = st.secrets["HUGGINGFACEHUB_API_KEY"]
-os.environ["HUGGINGFACEHUB_API_TOKEN"] = huggingface_api_key
+# Optional: set LOCAL_LLM_MODEL (for example "google/flan-t5-small") to answer
+# with a small model on this computer instead of Mistral-7B on the Hugging Face Hub.
+LOCAL_LLM_MODEL = os.environ.get("LOCAL_LLM_MODEL", "").strip()
+
+
+def get_huggingface_token():
+    """Read the Hugging Face token when it is needed, not at import time.
+
+    It comes from .streamlit/secrets.toml (key HUGGINGFACEHUB_API_KEY) or from the
+    HUGGINGFACEHUB_API_TOKEN environment variable. Returns None when neither is set.
+    """
+    token = os.environ.get("HUGGINGFACEHUB_API_TOKEN")
+    if token:
+        return token
+    try:
+        return st.secrets["HUGGINGFACEHUB_API_KEY"]
+    except (KeyError, FileNotFoundError):
+        return None
 
 def get_pdf_text(pdf_docs): # Understood & No modification reqr
     text = ""
     for pdf in pdf_docs:
         pdf_reader = PdfReader(pdf)
         for page in pdf_reader.pages:
-            text += page.extract_text()
+            # a newline keeps the last word of one page from running into the next
+            text += (page.extract_text() or "") + "\n"
     return text
 
 
@@ -49,9 +67,6 @@ def get_vectorstore(text_chunks):
         model_kwargs=model_kwargs, # Pass the model configuration options
         encode_kwargs=encode_kwargs # Pass the encoding options
     )
-    # hf_token = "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"
-    # api_url = f"https://api-inference.huggingface.co/pipeline/feature-extraction/{model_id}"
-    # headers = {"Authorization": f"Bearer {hf_token}"}
     # embeddings = OpenAIEmbeddings()
     # embeddings = HuggingFaceInstructEmbeddings(model_name="hkunlp/instructor-xl")
     # Pass the directory path where the embedding model is stored on your system
@@ -67,6 +82,17 @@ def get_vectorstore(text_chunks):
     # return response.json()
     vectorstore = FAISS.from_texts(texts=text_chunks, embedding=embeddings)
     return vectorstore
+
+
+class MissingTokenError(RuntimeError):
+    pass
+
+
+def get_local_llm(model_name):
+    """A small text-to-text model run on this computer through transformers."""
+    from transformers import pipeline
+    pipe = pipeline("text2text-generation", model=model_name, max_length=256)
+    return HuggingFacePipeline(pipeline=pipe)
 
 
 def get_conversation_chain(vectorstore):
@@ -102,7 +128,18 @@ def get_conversation_chain(vectorstore):
 
     # llm = ChatOpenAI()
     # llm = HuggingFaceHub(repo_id="google/flan-t5-large", model_kwargs={"temperature":0.5, "max_length":512})
-    llm = HuggingFaceHub(repo_id="mistralai/Mistral-7B-v0.1", model_kwargs={"temperature":0.5, "max_length":512})
+    if LOCAL_LLM_MODEL:
+        llm = get_local_llm(LOCAL_LLM_MODEL)
+    else:
+        token = get_huggingface_token()
+        if not token:
+            raise MissingTokenError(
+                "No Hugging Face token found. Add HUGGINGFACEHUB_API_KEY to "
+                ".streamlit/secrets.toml, or set LOCAL_LLM_MODEL to use a small local model."
+            )
+        llm = HuggingFaceHub(repo_id="mistralai/Mistral-7B-v0.1",
+                             huggingfacehub_api_token=token,
+                             model_kwargs={"temperature":0.5, "max_length":512})
 
     
     conversation_chain = ConversationalRetrievalChain.from_llm(
@@ -120,17 +157,27 @@ def get_conversation_chain(vectorstore):
     return conversation_chain
 
 
+def render_message(template, text):
+    """Put a chat message into its HTML template as plain text.
+
+    Questions and answers (which can quote PDF text) are escaped, so markup in
+    them is shown as text instead of being run by the browser.
+    """
+    return template.replace("{{MSG}}", html.escape(text))
+
+
 def handle_userinput(user_question):
+    if st.session_state.conversation is None:
+        st.warning("Upload your PDFs and click 'Process' first.")
+        return
     response = st.session_state.conversation({'question': user_question})
     st.session_state.chat_history = response['chat_history']
 
     for i, message in enumerate(st.session_state.chat_history):
         if i % 2 == 0:
-            st.write(user_template.replace(
-                "{{MSG}}", message.content), unsafe_allow_html=True)
+            st.write(render_message(user_template, message.content), unsafe_allow_html=True)
         else:
-            st.write(bot_template.replace(
-                "{{MSG}}", message.content), unsafe_allow_html=True)
+            st.write(render_message(bot_template, message.content), unsafe_allow_html=True)
 
 
 def main():
@@ -154,6 +201,9 @@ def main():
         pdf_docs = st.file_uploader(
             "Upload your PDFs here and click on 'Process'", accept_multiple_files=True)
         if st.button("Process"):
+            if not pdf_docs:
+                st.warning("Please upload at least one PDF first.")
+                return
             with st.spinner("Processing"):
                 st.write("Processing your documents...")
                 st.write("It will take a while based on your cpu and number of documents...")
@@ -168,7 +218,11 @@ def main():
                 vectorstore = get_vectorstore(text_chunks)
 
                 # create conversation chain
-                st.session_state.conversation = get_conversation_chain(vectorstore)
+                try:
+                    st.session_state.conversation = get_conversation_chain(vectorstore)
+                except MissingTokenError as error:
+                    st.error(str(error))
+                    return
                 st.success("Documents processed successfully!")
 
 

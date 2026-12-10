@@ -1,0 +1,507 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Chat with your PDFs: a Streamlit app with Mistral-7B</title>
+<meta name="description" content="An open-source Streamlit app: upload PDF files, ask questions in plain words, and get answers written by Mistral-7B from the passages that match best.">
+<meta name="theme-color" content="#111111">
+<link rel="icon" href="data:,">
+<style>
+@font-face { font-family: "Sentient"; src: url("assets/fonts/sentient-300.woff2") format("woff2"); font-weight: 300; font-display: swap; }
+@font-face { font-family: "Sentient"; src: url("assets/fonts/sentient-400.woff2") format("woff2"); font-weight: 400; font-display: swap; }
+@font-face { font-family: "Sentient"; src: url("assets/fonts/sentient-500.woff2") format("woff2"); font-weight: 500; font-display: swap; }
+
+:root {
+  --bg: #111111;
+  --surface: #1c1c1c;
+  --surface-2: #262626;
+  --ink: #f2f2f2;
+  --muted: #a3a3a3;
+  --accent: #a08672;
+  --accent-ink: #111111;
+  --paper: #ecebe7;
+  --paper-ink: #151515;
+
+  --step-small: clamp(0.8125rem, 0.79rem + 0.1vw, 0.875rem);
+  --step-body: clamp(1.0625rem, 1.02rem + 0.2vw, 1.1875rem);
+  --step-lead: clamp(1.25rem, 1.1rem + 0.7vw, 1.625rem);
+  --step-head: clamp(2rem, 1.3rem + 3.2vw, 4rem);
+  --step-display: clamp(5.25rem, 15vw, 14.375rem);
+
+  --margin: clamp(16px, 2.8vw, 40px);
+  --gap-section: clamp(120px, 14vw, 200px);
+  --ease-out: cubic-bezier(.16, 1, .3, 1);
+  --font: "Sentient", "Iowan Old Style", "Palatino Linotype", Georgia, serif;
+  --code: ui-monospace, "SF Mono", Menlo, Consolas, monospace; /* taste-skill-ignore: used only in pre and code */
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; scroll-behavior: smooth; }
+body {
+  margin: 0; background: var(--bg); color: var(--ink);
+  font-family: var(--font); font-size: var(--step-body); line-height: 1.55; font-weight: 400;
+  text-rendering: optimizeLegibility; -webkit-font-smoothing: antialiased;
+  overflow-x: hidden;
+}
+img { display: block; max-width: 100%; height: auto; }
+a { color: inherit; text-underline-offset: 0.2em; text-decoration-thickness: 1px; }
+a:hover { color: var(--accent); }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+::selection { background: var(--accent); color: var(--accent-ink); }
+h1, h2, h3 { font-weight: 300; margin: 0; letter-spacing: -0.015em; text-wrap: balance; }
+p { margin: 0; }
+.wrap { padding-inline: var(--margin); max-width: 1600px; margin-inline: auto; }
+.skip { position: absolute; left: -9999px; }
+.skip:focus { left: var(--margin); top: 12px; background: var(--ink); color: var(--bg); padding: 10px 14px; z-index: 10; }
+
+/* Button: one shape for the page, square corners */
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 10px;
+  min-height: 48px; padding: 0 22px; border: 0; border-radius: 0;
+  background: var(--accent); color: var(--accent-ink);
+  font: 500 var(--step-body)/1 var(--font); text-decoration: none; cursor: pointer;
+  transition: transform .18s var(--ease-out), background-color .18s;
+}
+.btn:hover { background: #b39a87; color: var(--accent-ink); transform: translateY(-2px); }
+.btn:active { transform: translateY(0) scale(.98); }
+
+/* ---------- Hero ---------- */
+.hero { position: relative; min-height: 100svh; display: grid; grid-template-rows: auto 1fr auto; padding-block: 24px 40px; }
+.top { display: flex; justify-content: space-between; align-items: center; gap: 16px; font-size: var(--step-small); }
+.top .mark { text-decoration: none; font-weight: 500; }
+.top nav { display: flex; gap: 22px; align-items: center; }
+.top nav a { text-decoration: none; padding: 10px 0; }
+.top nav a:hover { text-decoration: underline; }
+.hero h1 {
+  align-self: start; margin-top: 7vh;
+  font-size: var(--step-display); line-height: 0.86; letter-spacing: -0.04em; font-weight: 300;
+}
+.hero h1 .line { display: block; overflow: hidden; padding-bottom: 0.06em; }
+.hero h1 .line > span { display: block; }
+.hero h1 .two { color: var(--accent); }
+.hero-foot { display: grid; grid-template-columns: 1fr minmax(0, 34ch); gap: 32px; align-items: end; }
+.hero-foot .sub { grid-column: 2; font-size: var(--step-lead); line-height: 1.4; text-align: left; }
+.hero-foot .actions { grid-column: 2; display: flex; flex-wrap: wrap; gap: 8px 24px; align-items: center; margin-top: 24px; }
+.hero-foot .actions a.plain { padding: 12px 0; }
+
+/* ---------- Sections shared ---------- */
+section { padding-top: var(--gap-section); }
+.h2 { font-size: var(--step-head); line-height: 1.02; }
+
+/* ---------- How it works: call and response ---------- */
+.steps { display: grid; grid-template-columns: repeat(12, 1fr); column-gap: 24px; }
+.steps > * { grid-column: 4 / span 6; }
+.steps .h2 { margin-bottom: 56px; }
+.exchange + .exchange { margin-top: 88px; }
+.exchange .say { font-size: var(--step-lead); font-weight: 500; line-height: 1.3; }
+.exchange .note { color: var(--muted); margin-top: 8px; max-width: 52ch; }
+.call { margin-top: 16px; background: var(--surface); padding: 20px; position: relative; }
+.call pre { margin: 0; overflow-x: auto; font: 14px/1.6 var(--code); color: var(--ink); }
+.call pre .c { color: var(--muted); }
+.copy {
+  position: absolute; top: 8px; right: 8px; min-height: 36px; min-width: 64px; padding: 0 12px;
+  background: var(--surface-2); color: var(--ink); border: 0; border-radius: 0; font: 500 14px/1 var(--font); cursor: pointer;
+  transition: background-color .15s, transform .15s;
+}
+.copy:hover { background: #333; }
+.copy:active { transform: scale(.96); }
+.response { margin-top: 20px; margin-left: 56px; }
+.response pre { margin: 0; background: var(--surface-2); padding: 16px 20px; font: 14px/1.6 var(--code); overflow-x: auto; }
+.response img { width: 336px; max-width: 100%; }
+.exchange.final .response { margin-left: 56px; width: min(760px, calc(100vw - 2 * var(--margin) - 56px)); }
+.exchange.final figure { margin: 0; overflow: hidden; }
+.exchange.final img { width: 100%; }
+.cap { font-size: var(--step-small); color: var(--muted); margin-top: 10px; }
+.fake-input { background: var(--paper); color: var(--paper-ink); padding: 14px 16px; font: 400 17px/1.3 system-ui, -apple-system, "Segoe UI", sans-serif; }
+
+/* ---------- Showcase: headline you can type ---------- */
+.ask { background: var(--paper); color: var(--paper-ink); margin-top: var(--gap-section); padding-block: 120px 120px; }
+.ask a:hover { color: #6b5545; }
+.ask .h2 { margin-bottom: 40px; max-width: 18ch; }
+.ask-line { display: flex; align-items: baseline; }
+.ask-line label, .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); clip-path: inset(50%); white-space: nowrap; }
+#q {
+  width: 100%; border: 0; background: transparent; color: var(--paper-ink); padding: 0;
+  font: 300 clamp(34px, 4.4vw, 72px)/1.15 var(--font); letter-spacing: -0.03em; caret-color: #6b5545;
+  text-overflow: ellipsis;
+}
+#q:focus { outline: none; }
+#q:focus-visible { outline: 2px solid #6b5545; outline-offset: 8px; }
+.ask-grid { display: grid; grid-template-columns: minmax(0, 560px) minmax(0, 1fr); gap: 56px; margin-top: 48px; align-items: start; }
+.result { min-height: 380px; }
+.answer-label { font-size: var(--step-small); color: #4d4d4d; }
+.answer { font-size: var(--step-head); line-height: 1.05; font-weight: 300; margin-top: 4px; }
+.answer.miss { font-size: var(--step-lead); line-height: 1.35; }
+.passages { list-style: none; margin: 28px 0 0; padding: 0; }
+.passages li { background: #dfddd7; padding: 14px 16px; font-size: var(--step-small); line-height: 1.45; }
+.passages li + li { margin-top: 8px; }
+.passages .meta { display: flex; justify-content: space-between; gap: 12px; font-weight: 500; font-size: var(--step-small); margin-bottom: 6px; }
+.passages .bar { height: 6px; background: #c9c5bc; margin-bottom: 10px; }
+.passages .bar span { display: block; height: 100%; background: #6b5545; transform-origin: left; transition: transform .5s var(--ease-out); }
+.passages .text { color: #262626; display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
+.examples { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 28px; }
+.examples button {
+  min-height: 44px; padding: 0 14px; border: 0; border-radius: 0; background: #dfddd7; color: var(--paper-ink);
+  font: 400 var(--step-small)/1.2 var(--font); cursor: pointer; text-align: left; transition: background-color .15s, transform .15s;
+}
+.examples button:hover { background: #cfccc4; }
+.examples button:active { transform: scale(.97); }
+.examples button[aria-pressed="true"] { background: var(--paper-ink); color: var(--paper); }
+.docs-read { display: grid; gap: 20px; }
+.docs-read figure { margin: 0; }
+.docs-read img { width: 100%; background: #fff; }
+.docs-read figcaption { font-size: var(--step-small); color: #4d4d4d; margin-top: 8px; }
+.ask .fine { margin-top: 40px; max-width: 70ch; font-size: var(--step-body); color: #333; }
+
+/* ---------- Proof: what ran, as a table ---------- */
+.ran .h2 { max-width: 20ch; }
+.ran .h2 .indent { display: block; padding-left: 16.66%; }
+.tbl { width: 100%; border-collapse: collapse; margin-top: 72px; font-size: var(--step-body); }
+.tbl th { text-align: left; font-weight: 500; color: var(--muted); font-size: var(--step-small); padding: 0 16px 12px; }
+.tbl td { padding: 14px 16px; vertical-align: top; }
+.tbl tbody tr:nth-child(odd) { background: var(--surface); }
+.tbl td:first-child { white-space: nowrap; width: 12%; }
+.tbl td:last-child { text-align: right; width: 22%; }
+.tbl .no { color: var(--muted); }
+.tbl .yes { color: var(--accent); }
+
+/* ---------- FAQ as reading text ---------- */
+.faq-grid { display: grid; grid-template-columns: repeat(12, 1fr); column-gap: 24px; }
+.faq-grid .h2 { grid-column: 1 / span 3; font-size: clamp(1.75rem, 1.4rem + 1vw, 2rem); line-height: 1.1; }
+.faq-text { grid-column: 5 / span 8; columns: 2; column-gap: 56px; font-size: var(--step-body); }
+.faq-text p { break-inside: avoid; margin-bottom: 20px; }
+.faq-text b { font-weight: 500; }
+.faq-text code { font: 14px var(--code); background: var(--surface); padding: 1px 5px; }
+
+/* ---------- Footer ---------- */
+footer { margin-top: var(--gap-section); background: var(--accent); color: var(--accent-ink); padding-block: 64px 32px; overflow: hidden; }
+footer a:hover { color: #fff; }
+.wordmark { font-size: clamp(2.6rem, 8.4vw, 9rem); line-height: .9; letter-spacing: -0.04em; font-weight: 300; white-space: nowrap; }
+.foot-row { display: grid; grid-template-columns: repeat(12, 1fr); column-gap: 24px; margin-top: 72px; }
+.places { grid-column: 1 / span 5; list-style: none; margin: 0; padding: 0; font-size: clamp(1.5rem, 1.1rem + 1.2vw, 2.125rem); line-height: 1.25; }
+.places a { text-decoration: none; display: inline-block; padding: 4px 0; }
+.places a:hover { text-decoration: underline; color: var(--accent-ink); }
+.cols { grid-column: 7 / span 6; display: grid; grid-template-columns: repeat(3, 1fr); gap: 24px; font-size: var(--step-small); }
+.cols h3 { font-size: var(--step-small); font-weight: 500; letter-spacing: 0; margin-bottom: 8px; }
+.cols ul { list-style: none; margin: 0; padding: 0; }
+.cols li + li { margin-top: 6px; }
+.legal { display: flex; justify-content: space-between; gap: 16px; margin-top: 96px; font-size: var(--step-small); }
+.legal a { padding: 10px 0; }
+
+/* ---------- Motion ---------- */
+.js .hero h1 .line > span { transform: translateY(105%); }
+.js.ready .hero h1 .line > span { transform: none; transition: transform .9s var(--ease-out); }
+.js.ready .hero h1 .line:nth-child(2) > span { transition-delay: .11s; }
+.js .hero-foot > * { opacity: 0; transform: translateY(14px); }
+.js.ready .hero-foot > * { opacity: 1; transform: none; transition: opacity .7s .55s, transform .7s .55s var(--ease-out); }
+.js [data-rise] { opacity: 0; transform: translateY(24px); }
+.js [data-rise].in { opacity: 1; transform: none; transition: opacity .7s var(--ease-out), transform .7s var(--ease-out); transition-delay: calc(var(--i, 0) * 80ms); }
+.exchange.final img { animation: drift 16s ease-in-out infinite alternate; transform-origin: 70% 40%; }
+@keyframes drift { from { transform: scale(1); } to { transform: scale(1.045) translateX(-1%); } }
+.result.swap { animation: swap .45s var(--ease-out); }
+@keyframes swap { from { opacity: .2; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+  .js .hero h1 .line > span, .js .hero-foot > *, .js [data-rise] { opacity: 1 !important; transform: none !important; }
+}
+
+/* ---------- Phone ---------- */
+@media (max-width: 900px) {
+  .steps > * { grid-column: 1 / -1; }
+  .ask-grid { grid-template-columns: 1fr; }
+  .faq-grid .h2 { grid-column: 1 / -1; margin-bottom: 24px; }
+  .faq-text { grid-column: 1 / -1; columns: 1; }
+  .foot-row { grid-template-columns: 1fr; row-gap: 48px; }
+  .places, .cols { grid-column: 1 / -1; }
+}
+@media (max-width: 640px) {
+  :root { --step-display: 19vw; }
+  .top nav a:not(.keep) { display: none; }
+  .hero h1 { margin-top: 14vh; }
+  .hero-foot { grid-template-columns: 1fr; }
+  .hero-foot .sub, .hero-foot .actions { grid-column: 1; }
+  .hero-foot .sub { font-size: 18px; }
+  .response, .exchange.final .response { margin-left: 0; width: auto; }
+  .exchange.final figure { margin-right: calc(-1 * var(--margin)); }
+  .exchange.final img { width: 640px; max-width: none; }
+  .ask { padding-block: 88px; }
+  #q { font-size: 8vw; }
+  .result { min-height: 0; }
+  .tbl, .tbl tbody, .tbl tr, .tbl td { display: block; width: auto !important; }
+  .tbl thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .tbl td { padding: 2px 14px; text-align: left !important; white-space: normal !important; }
+  .tbl tr { padding: 12px 0; }
+  .tbl td:first-child { font-size: 15px; color: var(--muted); }
+  .tbl td:nth-child(2) { font-weight: 500; }
+  .cols { grid-template-columns: 1fr 1fr; }
+  .legal { flex-direction: column; }
+}
+</style>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+
+<header class="hero wrap" id="top">
+  <div class="top">
+    <a class="mark" href="https://github.com/rafsunsheikh/chat_with_multiple_docs">chat_with_multiple_docs</a>
+    <nav aria-label="Page">
+      <a href="#how">How it works</a>
+      <a href="#ask">Try it</a>
+      <a href="#ran">What ran</a>
+      <a class="keep" href="#faq">FAQ</a>
+    </nav>
+  </div>
+  <h1><span class="line"><span>Chat with</span></span><span class="line two"><span>your PDFs</span></span></h1>
+  <div class="hero-foot">
+    <p class="sub">A small open-source web app. Upload PDF files, ask a question in plain words, and Mistral-7B writes the answer from the passages that match best.</p>
+    <div class="actions">
+      <a class="btn" href="https://github.com/rafsunsheikh/chat_with_multiple_docs">See the code on GitHub</a>
+      <a class="plain" href="#ask">Try the recorded answers</a>
+    </div>
+  </div>
+</header>
+
+<main id="main">
+
+<section id="how" class="wrap" aria-labelledby="how-h">
+  <div class="steps">
+    <h2 id="how-h" class="h2" data-rise>Run it yourself</h2>
+
+    <div class="exchange" data-rise>
+      <p class="say">First, install it.</p>
+      <p class="note">Tested with Python 3.11 and the pinned versions in requirements.txt.</p>
+      <div class="call">
+        <button class="copy" type="button" data-copy="c1">Copy</button>
+<pre id="c1"><code>git clone https://github.com/rafsunsheikh/chat_with_multiple_docs.git
+cd chat_with_multiple_docs
+python3.11 -m venv .venv &amp;&amp; source .venv/bin/activate
+pip install -r requirements.txt</code></pre>
+      </div>
+      <div class="response" data-ui>
+<pre><code>$ pytest -q tests
+..........                                    [100%]
+10 passed in 13.14s</code></pre>
+        <p class="cap">The test run on 10 December 2026: reading, chunking, retrieval and escaping.</p>
+      </div>
+    </div>
+
+    <div class="exchange" data-rise>
+      <p class="say">Then start the app and add your PDFs.</p>
+      <p class="note">With a Hugging Face token in <code>.streamlit/secrets.toml</code> it uses Mistral-7B. Without one, name a small local model instead.</p>
+      <div class="call">
+        <button class="copy" type="button" data-copy="c2">Copy</button>
+<pre id="c2"><code>streamlit run main.py
+<span class="c"># or, with no token and no 7B download:</span>
+LOCAL_LLM_MODEL=google/flan-t5-base streamlit run main.py</code></pre>
+      </div>
+      <div class="response">
+        <img src="assets/app-sidebar.png" width="336" height="500" alt="The app's sidebar with two uploaded files, mit-licence.pdf and how-it-works.pdf, above the Process button." loading="lazy">
+        <p class="cap">Upload, then click Process. The text is split, embedded and indexed.</p>
+      </div>
+    </div>
+
+    <div class="exchange final" data-rise>
+      <p class="say">Then ask a question.</p>
+      <div class="call"><div class="fake-input" data-ui>Can I sell copies of the software?</div></div>
+      <div class="response">
+        <figure>
+          <img src="assets/app-chat-1440.png" width="1440" height="900" alt="The running app: two questions about the sample PDFs and their answers, Yes and Mistral-7B-v0.1." loading="lazy">
+        </figure>
+        <p class="cap">A real run on this computer, answered by the small local model flan-t5-base.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="ask" class="ask" aria-labelledby="ask-h">
+  <div class="wrap">
+    <h2 id="ask-h" class="h2" data-rise>Ask the two sample PDFs</h2>
+    <div class="ask-line" data-ui data-rise>
+      <label for="q">Question</label>
+      <input id="q" type="text" value="Can I sell copies of the software?" autocomplete="off" spellcheck="false" list="qs" aria-describedby="ask-note">
+      <datalist id="qs"></datalist>
+    </div>
+    <div class="ask-grid">
+      <div>
+        <div class="result" id="result" aria-live="polite" data-ui>
+          <p class="answer-label">Answer</p>
+          <p class="answer" id="answer">Yes</p>
+          <ol class="passages" id="passages"></ol>
+        </div>
+        <div class="examples" id="examples" aria-label="Recorded questions"></div>
+      </div>
+      <div class="docs-read">
+        <figure data-rise>
+          <img src="assets/pdf-how-it-works.png" width="827" height="420" alt="First page of how-it-works.pdf: five short steps from reading to answering." loading="lazy">
+          <figcaption>how-it-works.pdf, a note written for this example.</figcaption>
+        </figure>
+        <figure data-rise>
+          <img src="assets/pdf-mit-licence.png" width="827" height="450" alt="First page of mit-licence.pdf: the MIT License text of this project." loading="lazy">
+          <figcaption>mit-licence.pdf, this project's own licence.</figcaption>
+        </figure>
+      </div>
+    </div>
+    <p class="fine" id="ask-note">These are recorded answers, not live ones: this page has no model in it. On 10 December 2026 the app read the two PDFs on the right, cut them into 3 passages, and answered each question with flan-t5-base standing in for Mistral-7B. The bars show how close each passage is (a smaller distance is closer). With only 3 passages in total, all 3 go to the model; the order is what changes.</p>
+  </div>
+</section>
+
+<section id="ran" class="wrap ran" aria-labelledby="ran-h">
+  <h2 id="ran-h" class="h2" data-rise>What ran <span class="indent">this time</span></h2>
+  <table class="tbl" data-rise>
+    <thead><tr><th scope="col">When</th><th scope="col">Step</th><th scope="col">Setup</th><th scope="col">Result</th></tr></thead>
+    <tbody>
+      <tr><td>Oct 2023</td><td>App built and written up</td><td>Streamlit, LangChain, FAISS, Mistral-7B-v0.1 on the Hugging Face Hub</td><td><a href="https://medium.com/gopenai/building-a-conversational-web-application-for-pdf-documents-using-mistral-7b-v0-1-f132ce75bdcf">Article on Medium</a></td></tr>
+      <tr><td>Dec 2026</td><td>Install the pinned versions</td><td>Python 3.11, macOS on Apple silicon</td><td class="yes">Worked after pinning pyarrow 14</td></tr>
+      <tr><td></td><td>Tests</td><td>10 tests: reading, chunking, retrieval, missing token, escaping</td><td class="yes">10 passed</td></tr>
+      <tr><td></td><td>Retrieval</td><td>all-MiniLM-L6-v2 embeddings, FAISS, 3 closest passages</td><td class="yes">Right passage in the 3 every time</td></tr>
+      <tr><td></td><td>App code, small model</td><td>main.py with flan-t5-base on the CPU, 6 questions</td><td>5 right, 1 wrong</td></tr>
+      <tr><td></td><td>Full app, Mistral-7B</td><td>Needs a Hugging Face token and the hosted model</td><td class="no">Not run in this check</td></tr>
+    </tbody>
+  </table>
+</section>
+
+<section id="faq" class="wrap" aria-labelledby="faq-h">
+  <div class="faq-grid">
+    <h2 id="faq-h" class="h2" data-rise>Plain answers</h2>
+    <div class="faq-text" data-rise>
+      <p><b>What does the full setup need?</b> Python 3.11, the packages in requirements.txt, and a Hugging Face access token saved as <code>HUGGINGFACEHUB_API_KEY</code> in <code>.streamlit/secrets.toml</code>. The app then calls Mistral-7B-v0.1 on the Hugging Face Hub, so the model is not downloaded. This check did not use a token, so that last step was not tested here.</p>
+      <p><b>Can I run it with no token?</b> Yes. Set <code>LOCAL_LLM_MODEL=google/flan-t5-base</code> (about 1 GB) and the answers come from that model on your own computer. It is much weaker than Mistral-7B: in the run above it answered "200" when the right answer was 1000 characters.</p>
+      <p><b>Where do my PDFs go?</b> The text is read and embedded on your computer, and the index lives in memory. With the Mistral-7B setup, your question and the three closest passages are sent to the Hugging Face Hub to write the answer. With a local model, nothing leaves your computer after the models are downloaded.</p>
+      <p><b>Does it need a GPU?</b> No. The embedding model runs on the CPU. Processing a few short PDFs took a few seconds here.</p>
+      <p><b>Can it read scanned PDFs?</b> No. It reads the text layer with PyPDF2, so pages that are only pictures give no text.</p>
+      <p><b>Does it remember the chat?</b> Yes, within one session. Follow-up questions are rewritten with the chat so far before the search. Clicking Process again builds a new index.</p>
+      <p><b>How big are the passages?</b> Up to 1000 characters, each sharing 200 characters with the one before it, so a sentence on a border is not lost.</p>
+      <p><b>What changed in this release?</b> A leftover token comment was removed, the token is read only when needed, empty clicks show a message instead of an error, chat text is escaped, and tests were added. The details are in the commit history.</p>
+    </div>
+  </div>
+</section>
+
+</main>
+
+<footer aria-labelledby="foot-h">
+  <div class="wrap">
+    <h2 id="foot-h" class="wordmark">chat_with_multiple_docs</h2>
+    <div class="foot-row">
+      <ul class="places">
+        <li><a href="https://github.com/rafsunsheikh/chat_with_multiple_docs">Code on GitHub</a></li>
+        <li><a href="https://medium.com/gopenai/building-a-conversational-web-application-for-pdf-documents-using-mistral-7b-v0-1-f132ce75bdcf">The Medium article</a></li>
+        <li><a href="https://rafsunsheikh.github.io/">MD Rafsun Sheikh</a></li>
+      </ul>
+      <div class="cols">
+        <div>
+          <h3>Built with</h3>
+          <ul>
+            <li><a href="https://streamlit.io/">Streamlit</a></li>
+            <li><a href="https://github.com/langchain-ai/langchain">LangChain</a></li>
+            <li><a href="https://github.com/facebookresearch/faiss">FAISS</a></li>
+            <li><a href="https://github.com/py-pdf/pypdf">PyPDF2</a></li>
+          </ul>
+        </div>
+        <div>
+          <h3>Models</h3>
+          <ul>
+            <li><a href="https://huggingface.co/mistralai/Mistral-7B-v0.1">Mistral-7B-v0.1</a>, Apache 2.0</li>
+            <li><a href="https://huggingface.co/sentence-transformers/all-MiniLM-L6-v2">all-MiniLM-L6-v2</a>, Apache 2.0</li>
+            <li><a href="https://huggingface.co/google/flan-t5-base">flan-t5-base</a>, Apache 2.0</li>
+          </ul>
+        </div>
+        <div>
+          <h3>Type</h3>
+          <ul>
+            <li><a href="https://www.fontshare.com/fonts/sentient">Sentient</a> by Indian Type Foundry, ITF Free Font License</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+    <div class="legal">
+      <span>MIT licence. Copyright 2024 MD Rafsun Sheikh.</span>
+      <a href="#top" id="totop">Back to top</a>
+    </div>
+  </div>
+</footer>
+
+<script type="application/json" id="runs">{"run_date": "2026-12-10", "llm": "google/flan-t5-base (local, stands in for Mistral-7B-v0.1)", "embeddings": "sentence-transformers/all-MiniLM-L6-v2", "pdfs": ["examples/how-it-works.pdf", "examples/mit-licence.pdf"], "chunks": 3, "questions": [{"question": "Can I sell copies of the software?", "answer": "Yes", "passages": [{"distance": 1.055, "text": "the Software.\nTHE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED,\nINCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A\nPARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR\nCOPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN\nAN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION\nWITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE."}, {"distance": 1.104, "text": "with the chat so far, to the language model. In the original setup the model is Mistral-7B-v0.1, called through\nthe Hugging Face Hub with your own token. The model writes the answer from those three pieces only.\nMIT License\nCopyright (c) 2024 MD Rafsun Sheikh\nPermission is hereby granted, free of charge, to any person obtaining a copy of this software and associated\ndocumentation files (the \"Software\"), to deal in the Software without restriction, including without limitation the\nrights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to\npermit persons to whom the Software is furnished to do so, subject to the following conditions:\nThe above copyright notice and this permission notice shall be included in all copies or substantial portions of\nthe Software.\nTHE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED,\nINCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A"}, {"distance": 1.861, "text": "How the app works\nStep one, reading. The app opens every PDF you upload and pulls out the text of each page with PyPDF2.\nScanned pages that hold only pictures give no text, so they cannot be searched.\nStep two, chunking. The text is cut into pieces of at most 1000 characters. Each piece shares 200 characters\nwith the piece before it, so a sentence that falls on a border is not lost.\nStep three, embedding. Every piece is turned into a list of 384 numbers by the sentence-transformers model\nall-MiniLM-L6-v2, running on the CPU. Pieces with similar meaning get similar numbers.\nStep four, the index. The numbers go into a FAISS index kept in memory. Nothing is written to disk, so the\nindex is rebuilt each time you click Process.\nStep five, answering. When you ask a question, the app finds the three pieces closest to it and passes them,\nwith the chat so far, to the language model. In the original setup the model is Mistral-7B-v0.1, called through"}]}, {"question": "How many characters are in each piece of text?", "answer": "200", "passages": [{"distance": 1.202, "text": "How the app works\nStep one, reading. The app opens every PDF you upload and pulls out the text of each page with PyPDF2.\nScanned pages that hold only pictures give no text, so they cannot be searched.\nStep two, chunking. The text is cut into pieces of at most 1000 characters. Each piece shares 200 characters\nwith the piece before it, so a sentence that falls on a border is not lost.\nStep three, embedding. Every piece is turned into a list of 384 numbers by the sentence-transformers model\nall-MiniLM-L6-v2, running on the CPU. Pieces with similar meaning get similar numbers.\nStep four, the index. The numbers go into a FAISS index kept in memory. Nothing is written to disk, so the\nindex is rebuilt each time you click Process.\nStep five, answering. When you ask a question, the app finds the three pieces closest to it and passes them,\nwith the chat so far, to the language model. In the original setup the model is Mistral-7B-v0.1, called through"}, {"distance": 1.695, "text": "with the chat so far, to the language model. In the original setup the model is Mistral-7B-v0.1, called through\nthe Hugging Face Hub with your own token. The model writes the answer from those three pieces only.\nMIT License\nCopyright (c) 2024 MD Rafsun Sheikh\nPermission is hereby granted, free of charge, to any person obtaining a copy of this software and associated\ndocumentation files (the \"Software\"), to deal in the Software without restriction, including without limitation the\nrights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to\npermit persons to whom the Software is furnished to do so, subject to the following conditions:\nThe above copyright notice and this permission notice shall be included in all copies or substantial portions of\nthe Software.\nTHE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED,\nINCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A"}, {"distance": 1.717, "text": "the Software.\nTHE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED,\nINCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A\nPARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR\nCOPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN\nAN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION\nWITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE."}]}, {"question": "Which model writes the answer in the original setup?", "answer": "Mistral-7B-v0.1", "passages": [{"distance": 1.419, "text": "How the app works\nStep one, reading. The app opens every PDF you upload and pulls out the text of each page with PyPDF2.\nScanned pages that hold only pictures give no text, so they cannot be searched.\nStep two, chunking. The text is cut into pieces of at most 1000 characters. Each piece shares 200 characters\nwith the piece before it, so a sentence that falls on a border is not lost.\nStep three, embedding. Every piece is turned into a list of 384 numbers by the sentence-transformers model\nall-MiniLM-L6-v2, running on the CPU. Pieces with similar meaning get similar numbers.\nStep four, the index. The numbers go into a FAISS index kept in memory. Nothing is written to disk, so the\nindex is rebuilt each time you click Process.\nStep five, answering. When you ask a question, the app finds the three pieces closest to it and passes them,\nwith the chat so far, to the language model. In the original setup the model is Mistral-7B-v0.1, called through"}, {"distance": 1.588, "text": "with the chat so far, to the language model. In the original setup the model is Mistral-7B-v0.1, called through\nthe Hugging Face Hub with your own token. The model writes the answer from those three pieces only.\nMIT License\nCopyright (c) 2024 MD Rafsun Sheikh\nPermission is hereby granted, free of charge, to any person obtaining a copy of this software and associated\ndocumentation files (the \"Software\"), to deal in the Software without restriction, including without limitation the\nrights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to\npermit persons to whom the Software is furnished to do so, subject to the following conditions:\nThe above copyright notice and this permission notice shall be included in all copies or substantial portions of\nthe Software.\nTHE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED,\nINCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A"}, {"distance": 1.671, "text": "the Software.\nTHE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED,\nINCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A\nPARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR\nCOPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN\nAN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION\nWITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE."}]}, {"question": "Is the software provided with a warranty?", "answer": "NO", "passages": [{"distance": 0.718, "text": "the Software.\nTHE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED,\nINCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A\nPARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR\nCOPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN\nAN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION\nWITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE."}, {"distance": 1.278, "text": "with the chat so far, to the language model. In the original setup the model is Mistral-7B-v0.1, called through\nthe Hugging Face Hub with your own token. The model writes the answer from those three pieces only.\nMIT License\nCopyright (c) 2024 MD Rafsun Sheikh\nPermission is hereby granted, free of charge, to any person obtaining a copy of this software and associated\ndocumentation files (the \"Software\"), to deal in the Software without restriction, including without limitation the\nrights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to\npermit persons to whom the Software is furnished to do so, subject to the following conditions:\nThe above copyright notice and this permission notice shall be included in all copies or substantial portions of\nthe Software.\nTHE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED,\nINCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A"}, {"distance": 1.762, "text": "How the app works\nStep one, reading. The app opens every PDF you upload and pulls out the text of each page with PyPDF2.\nScanned pages that hold only pictures give no text, so they cannot be searched.\nStep two, chunking. The text is cut into pieces of at most 1000 characters. Each piece shares 200 characters\nwith the piece before it, so a sentence that falls on a border is not lost.\nStep three, embedding. Every piece is turned into a list of 384 numbers by the sentence-transformers model\nall-MiniLM-L6-v2, running on the CPU. Pieces with similar meaning get similar numbers.\nStep four, the index. The numbers go into a FAISS index kept in memory. Nothing is written to disk, so the\nindex is rebuilt each time you click Process.\nStep five, answering. When you ask a question, the app finds the three pieces closest to it and passes them,\nwith the chat so far, to the language model. In the original setup the model is Mistral-7B-v0.1, called through"}]}, {"question": "Can it read scanned pages?", "answer": "No", "passages": [{"distance": 1.272, "text": "How the app works\nStep one, reading. The app opens every PDF you upload and pulls out the text of each page with PyPDF2.\nScanned pages that hold only pictures give no text, so they cannot be searched.\nStep two, chunking. The text is cut into pieces of at most 1000 characters. Each piece shares 200 characters\nwith the piece before it, so a sentence that falls on a border is not lost.\nStep three, embedding. Every piece is turned into a list of 384 numbers by the sentence-transformers model\nall-MiniLM-L6-v2, running on the CPU. Pieces with similar meaning get similar numbers.\nStep four, the index. The numbers go into a FAISS index kept in memory. Nothing is written to disk, so the\nindex is rebuilt each time you click Process.\nStep five, answering. When you ask a question, the app finds the three pieces closest to it and passes them,\nwith the chat so far, to the language model. In the original setup the model is Mistral-7B-v0.1, called through"}, {"distance": 1.594, "text": "the Software.\nTHE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED,\nINCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A\nPARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR\nCOPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN\nAN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION\nWITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE."}, {"distance": 1.757, "text": "with the chat so far, to the language model. In the original setup the model is Mistral-7B-v0.1, called through\nthe Hugging Face Hub with your own token. The model writes the answer from those three pieces only.\nMIT License\nCopyright (c) 2024 MD Rafsun Sheikh\nPermission is hereby granted, free of charge, to any person obtaining a copy of this software and associated\ndocumentation files (the \"Software\"), to deal in the Software without restriction, including without limitation the\nrights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to\npermit persons to whom the Software is furnished to do so, subject to the following conditions:\nThe above copyright notice and this permission notice shall be included in all copies or substantial portions of\nthe Software.\nTHE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED,\nINCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A"}]}, {"question": "Where is the index kept?", "answer": "memory", "passages": [{"distance": 1.607, "text": "How the app works\nStep one, reading. The app opens every PDF you upload and pulls out the text of each page with PyPDF2.\nScanned pages that hold only pictures give no text, so they cannot be searched.\nStep two, chunking. The text is cut into pieces of at most 1000 characters. Each piece shares 200 characters\nwith the piece before it, so a sentence that falls on a border is not lost.\nStep three, embedding. Every piece is turned into a list of 384 numbers by the sentence-transformers model\nall-MiniLM-L6-v2, running on the CPU. Pieces with similar meaning get similar numbers.\nStep four, the index. The numbers go into a FAISS index kept in memory. Nothing is written to disk, so the\nindex is rebuilt each time you click Process.\nStep five, answering. When you ask a question, the app finds the three pieces closest to it and passes them,\nwith the chat so far, to the language model. In the original setup the model is Mistral-7B-v0.1, called through"}, {"distance": 1.886, "text": "the Software.\nTHE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED,\nINCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A\nPARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR\nCOPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN\nAN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION\nWITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE."}, {"distance": 1.955, "text": "with the chat so far, to the language model. In the original setup the model is Mistral-7B-v0.1, called through\nthe Hugging Face Hub with your own token. The model writes the answer from those three pieces only.\nMIT License\nCopyright (c) 2024 MD Rafsun Sheikh\nPermission is hereby granted, free of charge, to any person obtaining a copy of this software and associated\ndocumentation files (the \"Software\"), to deal in the Software without restriction, including without limitation the\nrights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to\npermit persons to whom the Software is furnished to do so, subject to the following conditions:\nThe above copyright notice and this permission notice shall be included in all copies or substantial portions of\nthe Software.\nTHE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED,\nINCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A"}]}]}</script>
+<script>
+(function () {
+  var root = document.documentElement;
+  root.classList.add('js');
+  requestAnimationFrame(function () { requestAnimationFrame(function () { root.classList.add('ready'); }); });
+
+  // Section entrances, once each; content stays visible without script
+  var rise = document.querySelectorAll('[data-rise]');
+  if ('IntersectionObserver' in window) {
+    var io = new IntersectionObserver(function (entries) {
+      entries.forEach(function (e) { if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); } });
+    }, { rootMargin: '0px 0px -8% 0px' });
+    rise.forEach(function (el) {
+      var sib = el.parentElement.querySelectorAll(':scope > [data-rise]');
+      el.style.setProperty('--i', Array.prototype.indexOf.call(sib, el));
+      io.observe(el);
+    });
+  } else { rise.forEach(function (el) { el.classList.add('in'); }); }
+
+  document.getElementById('totop').addEventListener('click', function (e) { e.preventDefault(); window.scrollTo(0, 0); });
+
+  // Copy buttons
+  document.querySelectorAll('.copy').forEach(function (b) {
+    b.addEventListener('click', function () {
+      var text = document.getElementById(b.dataset.copy).innerText;
+      var done = function () { b.textContent = 'Copied'; setTimeout(function () { b.textContent = 'Copy'; }, 1600); };
+      if (navigator.clipboard) navigator.clipboard.writeText(text).then(done, function () { b.textContent = 'Select it'; });
+    });
+  });
+
+  // Recorded questions
+  var data = JSON.parse(document.getElementById('runs').textContent);
+  var input = document.getElementById('q');
+  var answer = document.getElementById('answer');
+  var list = document.getElementById('passages');
+  var result = document.getElementById('result');
+  var ex = document.getElementById('examples');
+  var dl = document.getElementById('qs');
+  var norm = function (s) { return s.toLowerCase().replace(/[^a-z0-9 ]/g, '').replace(/\s+/g, ' ').trim(); };
+  var maxD = 2.0;
+  var buttons = [];
+
+  data.questions.forEach(function (q) {
+    var o = document.createElement('option'); o.value = q.question; dl.appendChild(o);
+    var b = document.createElement('button'); b.type = 'button'; b.textContent = q.question;
+    b.addEventListener('click', function () { input.value = q.question; show(); });
+    ex.appendChild(b); buttons.push(b);
+  });
+
+  function show() {
+    var key = norm(input.value);
+    var hit = null;
+    data.questions.forEach(function (q) { if (norm(q.question) === key) hit = q; });
+    buttons.forEach(function (b) { b.setAttribute('aria-pressed', String(!!hit && b.textContent === hit.question)); });
+    list.textContent = '';
+    if (!hit) {
+      answer.className = 'answer miss';
+      answer.textContent = 'There is no recorded answer for that question. Pick one of the six below, or run the app to ask your own.';
+      return;
+    }
+    answer.className = 'answer';
+    answer.textContent = hit.answer;
+    hit.passages.forEach(function (p, i) {
+      var li = document.createElement('li');
+      var meta = document.createElement('div'); meta.className = 'meta';
+      var a = document.createElement('span'); a.textContent = i === 0 ? 'Closest passage' : (i === 1 ? 'Second closest' : 'Third closest');
+      var d = document.createElement('span'); d.textContent = 'distance ' + p.distance.toFixed(3);
+      meta.appendChild(a); meta.appendChild(d);
+      var bar = document.createElement('div'); bar.className = 'bar'; bar.setAttribute('aria-hidden', 'true');
+      var fill = document.createElement('span'); fill.style.transform = 'scaleX(' + Math.max(0.04, 1 - p.distance / maxD).toFixed(3) + ')';
+      bar.appendChild(fill);
+      var t = document.createElement('p'); t.className = 'text'; t.textContent = p.text.replace(/\s+/g, ' ');
+      li.appendChild(meta); li.appendChild(bar); li.appendChild(t); list.appendChild(li);
+    });
+    result.classList.remove('swap'); void result.offsetWidth; result.classList.add('swap');
+  }
+  input.addEventListener('input', show);
+  show();
+})();
+</script>
+</body>
+</html>

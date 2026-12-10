@@ -12,11 +12,16 @@ css = '''
 .chat-message .avatar {
   width: 20%;
 }
-.chat-message .avatar img {
-  max-width: 78px;
-  max-height: 78px;
+.chat-message .avatar span {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 56px;
+  height: 56px;
   border-radius: 50%;
-  object-fit: cover;
+  background-color: #e8eaf0;
+  color: #2b313e;
+  font-weight: 700;
 }
 .chat-message .message {
   width: 80%;
@@ -28,7 +33,7 @@ css = '''
 bot_template = '''
 <div class="chat-message bot">
     <div class="avatar">
-        <img src="https://i.ibb.co/jfWFfnk/chatbot-2-logo.jpg">
+        <span aria-hidden="true">Bot</span>
     </div>
     <div class="message">{{MSG}}</div>
 </div>
@@ -37,7 +42,7 @@ bot_template = '''
 user_template = '''
 <div class="chat-message user">
     <div class="avatar">
-        <img src="https://i.ibb.co/kKfsbY0/human-chat-head.jpg">
+        <span aria-hidden="true">You</span>
     </div>    
     <div class="message">{{MSG}}</div>
 </div>

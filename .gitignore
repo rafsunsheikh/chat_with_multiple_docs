@@ -3,3 +3,4 @@ __pycache__/
 .DS_Store
 .streamlit/secrets.toml
 .env
+.taste-skill/

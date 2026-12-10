@@ -1,0 +1,120 @@
+{
+ "run_date": "2026-12-10",
+ "llm": "google/flan-t5-base (local, stands in for Mistral-7B-v0.1)",
+ "embeddings": "sentence-transformers/all-MiniLM-L6-v2",
+ "pdfs": [
+  "examples/how-it-works.pdf",
+  "examples/mit-licence.pdf"
+ ],
+ "chunks": 3,
+ "questions": [
+  {
+   "question": "Can I sell copies of the software?",
+   "answer": "Yes",
+   "passages": [
+    {
+     "distance": 1.055,
+     "text": "the Software.\nTHE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED,\nINCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A\nPARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR\nCOPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN\nAN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION\nWITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE."
+    },
+    {
+     "distance": 1.104,
+     "text": "with the chat so far, to the language model. In the original setup the model is Mistral-7B-v0.1, called through\nthe Hugging Face Hub with your own token. The model writes the answer from those three pieces only.\nMIT License\nCopyright (c) 2024 MD Rafsun Sheikh\nPermission is hereby granted, free of charge, to any person obtaining a copy of this software and associated\ndocumentation files (the \"Software\"), to deal in the Software without restriction, including without limitation the\nrights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to\npermit persons to whom the Software is furnished to do so, subject to the following conditions:\nThe above copyright notice and this permission notice shall be included in all copies or substantial portions of\nthe Software.\nTHE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED,\nINCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A"
+    },
+    {
+     "distance": 1.861,
+     "text": "How the app works\nStep one, reading. The app opens every PDF you upload and pulls out the text of each page with PyPDF2.\nScanned pages that hold only pictures give no text, so they cannot be searched.\nStep two, chunking. The text is cut into pieces of at most 1000 characters. Each piece shares 200 characters\nwith the piece before it, so a sentence that falls on a border is not lost.\nStep three, embedding. Every piece is turned into a list of 384 numbers by the sentence-transformers model\nall-MiniLM-L6-v2, running on the CPU. Pieces with similar meaning get similar numbers.\nStep four, the index. The numbers go into a FAISS index kept in memory. Nothing is written to disk, so the\nindex is rebuilt each time you click Process.\nStep five, answering. When you ask a question, the app finds the three pieces closest to it and passes them,\nwith the chat so far, to the language model. In the original setup the model is Mistral-7B-v0.1, called through"
+    }
+   ]
+  },
+  {
+   "question": "How many characters are in each piece of text?",
+   "answer": "200",
+   "passages": [
+    {
+     "distance": 1.202,
+     "text": "How the app works\nStep one, reading. The app opens every PDF you upload and pulls out the text of each page with PyPDF2.\nScanned pages that hold only pictures give no text, so they cannot be searched.\nStep two, chunking. The text is cut into pieces of at most 1000 characters. Each piece shares 200 characters\nwith the piece before it, so a sentence that falls on a border is not lost.\nStep three, embedding. Every piece is turned into a list of 384 numbers by the sentence-transformers model\nall-MiniLM-L6-v2, running on the CPU. Pieces with similar meaning get similar numbers.\nStep four, the index. The numbers go into a FAISS index kept in memory. Nothing is written to disk, so the\nindex is rebuilt each time you click Process.\nStep five, answering. When you ask a question, the app finds the three pieces closest to it and passes them,\nwith the chat so far, to the language model. In the original setup the model is Mistral-7B-v0.1, called through"
+    },
+    {
+     "distance": 1.695,
+     "text": "with the chat so far, to the language model. In the original setup the model is Mistral-7B-v0.1, called through\nthe Hugging Face Hub with your own token. The model writes the answer from those three pieces only.\nMIT License\nCopyright (c) 2024 MD Rafsun Sheikh\nPermission is hereby granted, free of charge, to any person obtaining a copy of this software and associated\ndocumentation files (the \"Software\"), to deal in the Software without restriction, including without limitation the\nrights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to\npermit persons to whom the Software is furnished to do so, subject to the following conditions:\nThe above copyright notice and this permission notice shall be included in all copies or substantial portions of\nthe Software.\nTHE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED,\nINCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A"
+    },
+    {
+     "distance": 1.717,
+     "text": "the Software.\nTHE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED,\nINCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A\nPARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR\nCOPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN\nAN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION\nWITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE."
+    }
+   ]
+  },
+  {
+   "question": "Which model writes the answer in the original setup?",
+   "answer": "Mistral-7B-v0.1",
+   "passages": [
+    {
+     "distance": 1.419,
+     "text": "How the app works\nStep one, reading. The app opens every PDF you upload and pulls out the text of each page with PyPDF2.\nScanned pages that hold only pictures give no text, so they cannot be searched.\nStep two, chunking. The text is cut into pieces of at most 1000 characters. Each piece shares 200 characters\nwith the piece before it, so a sentence that falls on a border is not lost.\nStep three, embedding. Every piece is turned into a list of 384 numbers by the sentence-transformers model\nall-MiniLM-L6-v2, running on the CPU. Pieces with similar meaning get similar numbers.\nStep four, the index. The numbers go into a FAISS index kept in memory. Nothing is written to disk, so the\nindex is rebuilt each time you click Process.\nStep five, answering. When you ask a question, the app finds the three pieces closest to it and passes them,\nwith the chat so far, to the language model. In the original setup the model is Mistral-7B-v0.1, called through"
+    },
+    {
+     "distance": 1.588,
+     "text": "with the chat so far, to the language model. In the original setup the model is Mistral-7B-v0.1, called through\nthe Hugging Face Hub with your own token. The model writes the answer from those three pieces only.\nMIT License\nCopyright (c) 2024 MD Rafsun Sheikh\nPermission is hereby granted, free of charge, to any person obtaining a copy of this software and associated\ndocumentation files (the \"Software\"), to deal in the Software without restriction, including without limitation the\nrights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to\npermit persons to whom the Software is furnished to do so, subject to the following conditions:\nThe above copyright notice and this permission notice shall be included in all copies or substantial portions of\nthe Software.\nTHE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED,\nINCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A"
+    },
+    {
+     "distance": 1.671,
+     "text": "the Software.\nTHE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED,\nINCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A\nPARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR\nCOPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN\nAN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION\nWITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE."
+    }
+   ]
+  },
+  {
+   "question": "Is the software provided with a warranty?",
+   "answer": "NO",
+   "passages": [
+    {
+     "distance": 0.718,
+     "text": "the Software.\nTHE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED,\nINCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A\nPARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR\nCOPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN\nAN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION\nWITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE."
+    },
+    {
+     "distance": 1.278,
+     "text": "with the chat so far, to the language model. In the original setup the model is Mistral-7B-v0.1, called through\nthe Hugging Face Hub with your own token. The model writes the answer from those three pieces only.\nMIT License\nCopyright (c) 2024 MD Rafsun Sheikh\nPermission is hereby granted, free of charge, to any person obtaining a copy of this software and associated\ndocumentation files (the \"Software\"), to deal in the Software without restriction, including without limitation the\nrights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to\npermit persons to whom the Software is furnished to do so, subject to the following conditions:\nThe above copyright notice and this permission notice shall be included in all copies or substantial portions of\nthe Software.\nTHE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED,\nINCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A"
+    },
+    {
+     "distance": 1.762,
+     "text": "How the app works\nStep one, reading. The app opens every PDF you upload and pulls out the text of each page with PyPDF2.\nScanned pages that hold only pictures give no text, so they cannot be searched.\nStep two, chunking. The text is cut into pieces of at most 1000 characters. Each piece shares 200 characters\nwith the piece before it, so a sentence that falls on a border is not lost.\nStep three, embedding. Every piece is turned into a list of 384 numbers by the sentence-transformers model\nall-MiniLM-L6-v2, running on the CPU. Pieces with similar meaning get similar numbers.\nStep four, the index. The numbers go into a FAISS index kept in memory. Nothing is written to disk, so the\nindex is rebuilt each time you click Process.\nStep five, answering. When you ask a question, the app finds the three pieces closest to it and passes them,\nwith the chat so far, to the language model. In the original setup the model is Mistral-7B-v0.1, called through"
+    }
+   ]
+  },
+  {
+   "question": "Can it read scanned pages?",
+   "answer": "No",
+   "passages": [
+    {
+     "distance": 1.272,
+     "text": "How the app works\nStep one, reading. The app opens every PDF you upload and pulls out the text of each page with PyPDF2.\nScanned pages that hold only pictures give no text, so they cannot be searched.\nStep two, chunking. The text is cut into pieces of at most 1000 characters. Each piece shares 200 characters\nwith the piece before it, so a sentence that falls on a border is not lost.\nStep three, embedding. Every piece is turned into a list of 384 numbers by the sentence-transformers model\nall-MiniLM-L6-v2, running on the CPU. Pieces with similar meaning get similar numbers.\nStep four, the index. The numbers go into a FAISS index kept in memory. Nothing is written to disk, so the\nindex is rebuilt each time you click Process.\nStep five, answering. When you ask a question, the app finds the three pieces closest to it and passes them,\nwith the chat so far, to the language model. In the original setup the model is Mistral-7B-v0.1, called through"
+    },
+    {
+     "distance": 1.594,
+     "text": "the Software.\nTHE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED,\nINCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A\nPARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR\nCOPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN\nAN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION\nWITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE."
+    },
+    {
+     "distance": 1.757,
+     "text": "with the chat so far, to the language model. In the original setup the model is Mistral-7B-v0.1, called through\nthe Hugging Face Hub with your own token. The model writes the answer from those three pieces only.\nMIT License\nCopyright (c) 2024 MD Rafsun Sheikh\nPermission is hereby granted, free of charge, to any person obtaining a copy of this software and associated\ndocumentation files (the \"Software\"), to deal in the Software without restriction, including without limitation the\nrights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to\npermit persons to whom the Software is furnished to do so, subject to the following conditions:\nThe above copyright notice and this permission notice shall be included in all copies or substantial portions of\nthe Software.\nTHE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED,\nINCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A"
+    }
+   ]
+  },
+  {
+   "question": "Where is the index kept?",
+   "answer": "memory",
+   "passages": [
+    {
+     "distance": 1.607,
+     "text": "How the app works\nStep one, reading. The app opens every PDF you upload and pulls out the text of each page with PyPDF2.\nScanned pages that hold only pictures give no text, so they cannot be searched.\nStep two, chunking. The text is cut into pieces of at most 1000 characters. Each piece shares 200 characters\nwith the piece before it, so a sentence that falls on a border is not lost.\nStep three, embedding. Every piece is turned into a list of 384 numbers by the sentence-transformers model\nall-MiniLM-L6-v2, running on the CPU. Pieces with similar meaning get similar numbers.\nStep four, the index. The numbers go into a FAISS index kept in memory. Nothing is written to disk, so the\nindex is rebuilt each time you click Process.\nStep five, answering. When you ask a question, the app finds the three pieces closest to it and passes them,\nwith the chat so far, to the language model. In the original setup the model is Mistral-7B-v0.1, called through"
+    },
+    {
+     "distance": 1.886,
+     "text": "the Software.\nTHE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED,\nINCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A\nPARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR\nCOPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN\nAN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION\nWITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE."
+    },
+    {
+     "distance": 1.955,
+     "text": "with the chat so far, to the language model. In the original setup the model is Mistral-7B-v0.1, called through\nthe Hugging Face Hub with your own token. The model writes the answer from those three pieces only.\nMIT License\nCopyright (c) 2024 MD Rafsun Sheikh\nPermission is hereby granted, free of charge, to any person obtaining a copy of this software and associated\ndocumentation files (the \"Software\"), to deal in the Software without restriction, including without limitation the\nrights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to\npermit persons to whom the Software is furnished to do so, subject to the following conditions:\nThe above copyright notice and this permission notice shall be included in all copies or substantial portions of\nthe Software.\nTHE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED,\nINCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A"
+    }
+   ]
+  }
+ ]
+}
